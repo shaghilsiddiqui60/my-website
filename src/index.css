@@ -25,6 +25,28 @@
   h1, h2, h3, .font-display {
     font-family: var(--font-serif);
   }
+
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
+
+  button:not(:disabled),
+  a[class*="rounded-lg"],
+  [data-smooth-card] {
+    transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  button:not(:disabled):hover,
+  a[class*="rounded-lg"]:hover {
+    transform: translateY(-1.5px);
+  }
+
+  button:not(:disabled):active,
+  a[class*="rounded-lg"]:active {
+    transform: translateY(1.5px);
+  }
 }
 
 .tabular-nums {

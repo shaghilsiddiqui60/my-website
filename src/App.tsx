@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { CartDrawer } from './components/CartDrawer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { Footer } from './components/Footer';
@@ -49,7 +50,16 @@ function AppRouter() {
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#0F172A]">
       <Navbar />
-      <main className="flex-1">{page}</main>
+      <main className="flex-1">
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {page}
+        </motion.div>
+      </main>
       <Footer />
       <CartDrawer />
       <FloatingWhatsApp />

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   Copy,
   Headphones,
   Instagram,
@@ -11,16 +12,19 @@ import {
   Star,
   Tag,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
 import { useStore } from '../context/StoreContext';
-import { formatINR, getOfferTypeLabel } from '../lib/format';
+import { buildWhatsAppGeneralUrl, formatINR, getOfferTypeLabel } from '../lib/format';
+import { smoothScrollToId } from '../lib/scroll';
 
 export function HomePage() {
   const { storefront, loadingStorefront, navigate, showToast, setAppliedCoupon } = useStore();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [submittingNews, setSubmittingNews] = useState(false);
+  const [activeServiceIdx, setActiveServiceIdx] = useState<number | null>(null);
 
   useEffect(() => {
     document.title = 'NAHID FASHION DESIGNER — Luxury Couture, Bridal & Ethnic Wear';
@@ -97,10 +101,55 @@ export function HomePage() {
 
   const heroImage = hero?.image_url || '/assets/aistudio/image_063fc534.png';
 
+  const whatsappUrl = buildWhatsAppGeneralUrl(settings.whatsapp_number);
+
+  const services = [
+    {
+      title: 'Designer Collections',
+      subtitle: 'Bridal, ethnic & tailored wear',
+      detail: 'Explore handcrafted bridal lehengas, pearl-embroidered designer suits, festive ghararas, and custom sizing across 9 curated collections.',
+      actionLabel: 'Scroll to Collections',
+      icon: Sparkles,
+      onAction: () => smoothScrollToId('featured-collections'),
+      secondaryLabel: 'Open Full Catalog',
+      onSecondary: () => navigate('/shop'),
+    },
+    {
+      title: 'Exclusive Offers',
+      subtitle: 'Festive privileges & combo deals',
+      detail: 'Unlock seasonal flat discounts, limited-time flash codes, and combo trousseau savings verified directly at checkout.',
+      actionLabel: 'Scroll to Offers',
+      icon: Tag,
+      onAction: () => smoothScrollToId('exclusive-offers'),
+      secondaryLabel: 'View All Offers',
+      onSecondary: () => navigate('/offers'),
+    },
+    {
+      title: 'Easy WhatsApp Ordering',
+      subtitle: '+91 7500491429 direct concierge',
+      detail: 'Send outfit selections, request custom measurements, or share your shopping bag straight to our Kasba Kandhala atelier on WhatsApp.',
+      actionLabel: 'Chat on WhatsApp',
+      icon: MessageCircle,
+      href: whatsappUrl,
+      secondaryLabel: 'Visit Contact Page',
+      onSecondary: () => navigate('/contact'),
+    },
+    {
+      title: 'Customer Support',
+      subtitle: 'Dedicated fitting & order tracking',
+      detail: 'Track live order status anytime, manage saved addresses, or reach our fitting desk Monday through Saturday.',
+      actionLabel: 'Track Your Order',
+      icon: Headphones,
+      onAction: () => navigate('/track-order'),
+      secondaryLabel: 'Scroll to Atelier Info',
+      onSecondary: () => smoothScrollToId('about'),
+    },
+  ];
+
   return (
     <div className="bg-white">
       {/* 1. Two-Column Editorial Hero Section */}
-      <section className="mx-auto max-w-7xl px-4 pt-10 pb-8 sm:px-6 lg:px-8 lg:pt-14 lg:pb-12">
+      <section id="hero" className="mx-auto max-w-7xl px-4 pt-10 pb-8 sm:px-6 lg:px-8 lg:pt-14 lg:pb-12">
         <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Left Side */}
           <div className="flex flex-col justify-center lg:col-span-6">
@@ -136,11 +185,11 @@ export function HomePage() {
               </button>
             </div>
 
-            {/* Quick Links directly below hero CTAs / hero fold */}
+            {/* Quick Links directly below hero CTAs — smooth vertical scroll to sections */}
             <div className="mt-9 flex flex-wrap items-center gap-3 border-t border-[#E2E8F0] pt-5 text-sm font-medium text-[#334E68]">
               <button
                 type="button"
-                onClick={() => navigate('/shop')}
+                onClick={() => smoothScrollToId('featured-collections')}
                 className="transition-colors hover:text-[#1D4ED8]"
               >
                 Shop Collections
@@ -148,7 +197,7 @@ export function HomePage() {
               <span className="text-[#CBD5E1]" aria-hidden="true">|</span>
               <button
                 type="button"
-                onClick={() => navigate('/offers')}
+                onClick={() => smoothScrollToId('exclusive-offers')}
                 className="transition-colors hover:text-[#1D4ED8]"
               >
                 Exclusive Offers
@@ -156,7 +205,7 @@ export function HomePage() {
               <span className="text-[#CBD5E1]" aria-hidden="true">|</span>
               <button
                 type="button"
-                onClick={() => navigate('/shop?tag=new_arrival')}
+                onClick={() => smoothScrollToId('new-arrivals')}
                 className="transition-colors hover:text-[#1D4ED8]"
               >
                 New Arrivals
@@ -178,45 +227,97 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 2. Information Strip */}
-      <section className="border-y border-[#E2E8F0] bg-[#F4F8FF]">
+      {/* 2. Interactive Information & Services Strip (smooth up/down accordion + smooth section scroll) */}
+      <section id="services" className="border-y border-[#E2E8F0] bg-[#F4F8FF]">
         <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-[#E2E8F0] px-4 sm:grid-cols-2 sm:divide-y-0 sm:px-6 lg:grid-cols-4 lg:divide-x lg:px-8">
-          <div className="flex items-center gap-3.5 py-5 lg:pr-6">
-            <Sparkles className="h-5 w-5 shrink-0 text-[#1D4ED8]" />
-            <div>
-              <p className="text-sm font-semibold text-[#0F172A]">Designer Collections</p>
-              <p className="text-xs text-[#64748B]">Bridal, ethnic &amp; tailored wear</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5 py-5 lg:px-6">
-            <Tag className="h-5 w-5 shrink-0 text-[#1D4ED8]" />
-            <div>
-              <p className="text-sm font-semibold text-[#0F172A]">Exclusive Offers</p>
-              <p className="text-xs text-[#64748B]">Festive privileges &amp; combo deals</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5 py-5 lg:px-6">
-            <MessageCircle className="h-5 w-5 shrink-0 text-[#1D4ED8]" />
-            <div>
-              <p className="text-sm font-semibold text-[#0F172A]">Easy WhatsApp Ordering</p>
-              <p className="text-xs text-[#64748B] tabular-nums">+91 7500491429 direct concierge</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3.5 py-5 lg:pl-6">
-            <Headphones className="h-5 w-5 shrink-0 text-[#1D4ED8]" />
-            <div>
-              <p className="text-sm font-semibold text-[#0F172A]">Customer Support</p>
-              <p className="text-xs text-[#64748B]">Dedicated fitting &amp; order tracking</p>
-            </div>
-          </div>
+          {services.map((svc, idx) => {
+            const Icon = svc.icon;
+            const isOpen = activeServiceIdx === idx;
+            return (
+              <div key={svc.title} className="flex flex-col justify-center">
+                <button
+                  type="button"
+                  onClick={() => setActiveServiceIdx((prev) => (prev === idx ? null : idx))}
+                  aria-expanded={isOpen}
+                  className="flex w-full items-center justify-between gap-3 py-5 text-left transition-colors hover:text-[#1D4ED8] lg:px-5"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <Icon className="h-5 w-5 shrink-0 text-[#1D4ED8]" />
+                    <div>
+                      <p className="text-sm font-semibold text-[#0F172A]">{svc.title}</p>
+                      <p className="text-xs text-[#64748B]">{svc.subtitle}</p>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-[#64748B] transition-transform duration-300 ${
+                      isOpen ? 'rotate-180 text-[#1D4ED8]' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            );
+          })}
         </div>
+
+        <AnimatePresence initial={false}>
+          {activeServiceIdx !== null && (
+            <motion.div
+              key={activeServiceIdx}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden border-t border-[#E2E8F0] bg-white"
+            >
+              {(() => {
+                const svc = services[activeServiceIdx];
+                return (
+                  <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+                    <div className="max-w-2xl">
+                      <p className="text-xs font-semibold tracking-wider text-[#1D4ED8] uppercase">
+                        {svc.title}
+                      </p>
+                      <p className="mt-1 text-sm text-[#334E68]">{svc.detail}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      {svc.href ? (
+                        <a
+                          href={svc.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                        >
+                          <span>{svc.actionLabel}</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => svc.onAction?.()}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                        >
+                          <span>{svc.actionLabel}</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={svc.onSecondary}
+                        className="rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+                      >
+                        {svc.secondaryLabel}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* 3. Featured Collections */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section id="featured-collections" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold tracking-[0.14em] text-[#1D4ED8] uppercase">
@@ -257,7 +358,7 @@ export function HomePage() {
       </section>
 
       {/* 4. New Arrivals */}
-      <section className="border-t border-[#E2E8F0] bg-[#F4F8FF]">
+      <section id="new-arrivals" className="border-t border-[#E2E8F0] bg-[#F4F8FF]">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end">
             <div>
@@ -287,7 +388,7 @@ export function HomePage() {
       </section>
 
       {/* 5. Trending Designs */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section id="trending" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold tracking-[0.14em] text-[#1D4ED8] uppercase">
@@ -315,7 +416,7 @@ export function HomePage() {
       </section>
 
       {/* 6. Best Sellers */}
-      <section className="border-t border-[#E2E8F0] bg-[#F4F8FF]">
+      <section id="best-sellers" className="border-t border-[#E2E8F0] bg-[#F4F8FF]">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end">
             <div>
@@ -346,7 +447,7 @@ export function HomePage() {
 
       {/* 7. Exclusive Offers & Special Discounts */}
       {activeOffers.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <section id="exclusive-offers" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-semibold tracking-[0.14em] text-[#1D4ED8] uppercase">
@@ -550,7 +651,7 @@ export function HomePage() {
       </section>
 
       {/* 9. Instagram Gallery & Newsletter Subscription */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section id="instagram" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold tracking-[0.14em] text-[#1D4ED8] uppercase">

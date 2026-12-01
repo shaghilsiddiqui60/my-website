@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { smoothScrollToTop } from '../lib/scroll';
 import type { CartItem, Product, StorefrontData, UserProfile } from '../types';
 
 interface ToastState {
@@ -80,7 +81,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.history.pushState({}, '', path);
       setCurrentPath(path);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    smoothScrollToTop();
   }, []);
 
   useEffect(() => {
