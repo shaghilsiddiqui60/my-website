@@ -23,7 +23,7 @@ export function FloatingWhatsApp() {
   const url = buildWhatsAppGeneralUrl(whatsapp);
 
   return (
-    <div className="fixed right-4 bottom-4 z-30 flex items-center gap-2 sm:right-6 sm:bottom-6">
+    <div className="fixed right-4 bottom-14 z-30 flex items-center gap-2 sm:right-6 sm:bottom-14">
       <div className="flex items-center overflow-hidden rounded-lg border border-[#CBD5E1] bg-white/95 shadow-md backdrop-blur-sm">
         <button
           type="button"

@@ -38,32 +38,33 @@ export function ContactPage() {
         ? `https://maps.google.com/maps?q=${encodeURIComponent(`${mapLat},${mapLng}`)}&z=16&output=embed`
         : '';
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
     try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, email, subject, message }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || 'Could not send message.', 'error');
-        return;
-      }
-      setSent(true);
-      setName('');
-      setPhone('');
-      setEmail('');
-      setSubject('');
-      setMessage('');
-      showToast('Your message has been sent to our atelier.');
+      const existing = JSON.parse(localStorage.getItem('nfd_contact_inquiries_v1') || '[]') as Array<Record<string, unknown>>;
+      const entry = {
+        id: Date.now(),
+        name,
+        phone,
+        email,
+        subject,
+        message,
+        status: 'New',
+        created_at: new Date().toISOString(),
+      };
+      localStorage.setItem('nfd_contact_inquiries_v1', JSON.stringify([entry, ...existing]));
     } catch {
-      showToast('Network error sending message.', 'error');
-    } finally {
-      setSending(false);
+      // ignore storage errors
     }
+    setSent(true);
+    setName('');
+    setPhone('');
+    setEmail('');
+    setSubject('');
+    setMessage('');
+    setSending(false);
+    showToast('Inquiry noted! For instant reply, connect via WhatsApp.');
   };
 
   return (

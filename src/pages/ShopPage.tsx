@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
-import type { Product } from '../types';
+import { FALLBACK_PRODUCTS } from '../data/fallbackCatalog';
 
 export function ShopPage() {
   const { currentPath, storefront, navigate } = useStore();
@@ -21,8 +21,6 @@ export function ShopPage() {
   const [tag, setTag] = useState(initialTag);
   const [sort, setSort] = useState('featured');
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setCategory(urlParams.get('category') || 'all');
@@ -34,28 +32,30 @@ export function ShopPage() {
     document.title = 'Collections & Shop — NAHID FASHION DESIGNER';
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (category && category !== 'all') params.set('category', category);
-    if (search.trim()) params.set('search', search.trim());
-    if (tag) params.set('tag', tag);
-    if (sort) params.set('sort', sort);
-    if (inStockOnly) params.set('inStock', 'true');
-
-    fetch(`/api/products?${params.toString()}`, { signal: controller.signal })
-      .then((r) => r.json())
-      .then((data: { products?: Product[] }) => {
-        setProducts(data.products || []);
-      })
-      .catch((err) => {
-        if (err.name !== 'AbortError') setProducts([]);
-      })
-      .finally(() => setLoading(false));
-
-    return () => controller.abort();
-  }, [category, search, tag, sort, inStockOnly]);
+  const products = useMemo(() => {
+    const source = storefront?.products?.length ? storefront.products : FALLBACK_PRODUCTS;
+    let list = source.filter((p) => p.is_active);
+    if (category && category !== 'all') {
+      list = list.filter((p) => p.category_slug === category || p.categories.includes(category));
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q)
+      );
+    }
+    if (tag === 'new_arrival') list = list.filter((p) => p.is_new_arrival);
+    else if (tag === 'trending') list = list.filter((p) => p.is_trending);
+    else if (tag === 'best_seller') list = list.filter((p) => p.is_best_seller);
+    if (inStockOnly) list = list.filter((p) => p.stock > 0);
+    if (sort === 'price_asc') list = [...list].sort((a, b) => a.effective_price - b.effective_price);
+    else if (sort === 'price_desc') list = [...list].sort((a, b) => b.effective_price - a.effective_price);
+    else if (sort === 'newest') list = [...list].sort((a, b) => b.id - a.id);
+    return list;
+  }, [category, search, tag, sort, inStockOnly, storefront]);
 
   const categories = storefront?.categories || [];
 
@@ -197,13 +197,7 @@ export function ShopPage() {
       </section>
 
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {loading ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div key={n} className="aspect-[3/4] animate-pulse rounded-xl bg-[#F4F8FF]" />
-            ))}
-          </div>
-        ) : products.length === 0 ? (
+        {products.length === 0 ? (
           <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F8FF] px-6 py-16 text-center">
             <p className="font-serif text-2xl font-semibold text-[#0F172A]">No matching pieces found</p>
             <p className="mt-2 text-sm text-[#334E68]">

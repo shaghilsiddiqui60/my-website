@@ -4,12 +4,20 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-export function smoothScrollTo(targetY: number, duration = 620): void {
+function scrollNow(y: number): void {
+  try {
+    window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
+  } catch {
+    window.scrollTo(0, y);
+  }
+}
+
+export function smoothScrollTo(targetY: number, duration = 640): void {
   const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   const clampedY = Math.max(0, Math.min(targetY, maxScroll));
 
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    window.scrollTo(0, clampedY);
+    scrollNow(clampedY);
     return;
   }
 
@@ -18,10 +26,10 @@ export function smoothScrollTo(targetY: number, duration = 620): void {
     activeAnimationFrame = null;
   }
 
-  const startY = window.scrollY;
+  const startY = window.scrollY || window.pageYOffset || 0;
   const distance = clampedY - startY;
   if (Math.abs(distance) < 2) {
-    window.scrollTo(0, clampedY);
+    scrollNow(clampedY);
     return;
   }
 
@@ -33,7 +41,7 @@ export function smoothScrollTo(targetY: number, duration = 620): void {
     const progress = Math.min(1, elapsed / duration);
     const eased = easeInOutCubic(progress);
 
-    window.scrollTo(0, startY + distance * eased);
+    scrollNow(startY + distance * eased);
 
     if (progress < 1) {
       activeAnimationFrame = window.requestAnimationFrame(step);
@@ -53,14 +61,15 @@ export function smoothScrollToId(id: string, headerOffset = 76): boolean {
   const el = document.getElementById(id);
   if (!el) return false;
   const rect = el.getBoundingClientRect();
-  const targetY = rect.top + window.scrollY - headerOffset;
-  smoothScrollTo(targetY, 650);
+  const currentY = window.scrollY || window.pageYOffset || 0;
+  const targetY = rect.top + currentY - headerOffset;
+  smoothScrollTo(targetY, 660);
   return true;
 }
 
 export function smoothScrollStep(direction: 'up' | 'down'): void {
   const sections = Array.from(document.querySelectorAll('main section[id], footer')) as HTMLElement[];
-  const currentY = window.scrollY;
+  const currentY = window.scrollY || window.pageYOffset || 0;
   const headerOffset = 76;
 
   if (sections.length > 0) {
@@ -68,18 +77,18 @@ export function smoothScrollStep(direction: 'up' | 'down'): void {
     if (direction === 'down') {
       const next = anchors.find((y) => y > currentY + 40);
       if (next !== undefined) {
-        smoothScrollTo(next, 600);
+        smoothScrollTo(next, 620);
         return;
       }
-      smoothScrollTo(document.documentElement.scrollHeight - window.innerHeight, 600);
+      smoothScrollTo(document.documentElement.scrollHeight - window.innerHeight, 620);
       return;
     } else {
       const prev = [...anchors].reverse().find((y) => y < currentY - 40);
       if (prev !== undefined) {
-        smoothScrollTo(prev, 600);
+        smoothScrollTo(prev, 620);
         return;
       }
-      smoothScrollTo(0, 600);
+      smoothScrollTo(0, 620);
       return;
     }
   }

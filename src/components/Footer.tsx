@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MapPin, MessageCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { BRAND_DP_LOGO } from '../data/fallbackCatalog';
 import { buildWhatsAppGeneralUrl } from '../lib/format';
 
 export function Footer() {
@@ -15,28 +16,22 @@ export function Footer() {
   const contactEmail = settings.contact_email || 'atelier@nahidfashiondesigner.com';
   const hours = settings.opening_hours || 'Monday – Saturday, 10:30 AM – 8:00 PM IST';
 
-  const handleSubscribe = async (e: React.FormEvent) => {
+  const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) return;
     setSubmitting(true);
     try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = (await res.json()) as { message?: string; error?: string };
-      if (!res.ok) {
-        showToast(data.error || 'Subscription failed.', 'error');
-        return;
+      const existing = JSON.parse(localStorage.getItem('nfd_newsletter_emails_v1') || '[]') as string[];
+      if (!existing.includes(trimmed)) {
+        localStorage.setItem('nfd_newsletter_emails_v1', JSON.stringify([trimmed, ...existing]));
       }
-      showToast(data.message || 'Subscribed to Nahid Fashion Designer.');
-      setEmail('');
     } catch {
-      showToast('Unable to subscribe right now.', 'error');
-    } finally {
-      setSubmitting(false);
+      // ignore storage errors
     }
+    showToast('Subscribed to Nahid Fashion Designer.');
+    setEmail('');
+    setSubmitting(false);
   };
 
   const navLink = (label: string, path: string) => (
@@ -57,9 +52,16 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <h2 className="font-serif text-2xl font-bold tracking-wide text-[#0F172A]">
-              {brandName}
-            </h2>
+            <div className="flex items-center gap-3">
+              <img
+                src={BRAND_DP_LOGO}
+                alt="Nahid Fashion Designer Logo"
+                className="h-11 w-11 shrink-0 rounded-full object-cover border border-[#CBD5E1] shadow-xs"
+              />
+              <h2 className="font-serif text-xl font-bold tracking-wide text-[#0F172A] sm:text-2xl">
+                {brandName}
+              </h2>
+            </div>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#334E68]">
               {settings.about_story ||
                 'Bespoke bridal lehengas, ceremonial menswear, and handcrafted Indian couture designed with timeless elegance.'}

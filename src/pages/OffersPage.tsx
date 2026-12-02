@@ -3,6 +3,7 @@ import { ArrowRight, Check, Clock, Copy } from 'lucide-react';
 import { SafeImage } from '../components/SafeImage';
 import { useStore } from '../context/StoreContext';
 import { formatINR, getCountdownParts, getOfferTypeLabel } from '../lib/format';
+import { getFallbackOffers } from '../data/fallbackCatalog';
 import type { Offer } from '../types';
 
 function CountdownBlock({ expiresAt }: { expiresAt: string }) {
@@ -31,19 +32,13 @@ function CountdownBlock({ expiresAt }: { expiresAt: string }) {
 }
 
 export function OffersPage() {
-  const { navigate, setAppliedCoupon, showToast } = useStore();
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { navigate, setAppliedCoupon, showToast, storefront } = useStore();
+  const offers = storefront?.offers?.length ? storefront.offers : getFallbackOffers();
   const [filterType, setFilterType] = useState('all');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   useEffect(() => {
     document.title = 'EXCLUSIVE OFFERS — NAHID FASHION DESIGNER';
-    fetch('/api/offers')
-      .then((r) => r.json())
-      .then((data: { offers?: Offer[] }) => setOffers(data.offers || []))
-      .catch(() => setOffers([]))
-      .finally(() => setLoading(false));
   }, []);
 
   const activeOffers = offers.filter((o) => !getCountdownParts(o.expires_at).expired);
@@ -120,13 +115,7 @@ export function OffersPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        {loading ? (
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-72 animate-pulse rounded-xl bg-[#F4F8FF]" />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F8FF] px-6 py-16 text-center">
             <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
               No active offers in this category right now

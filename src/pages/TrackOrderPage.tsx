@@ -1,42 +1,40 @@
 import React, { useEffect, useState } from 'react';
-import { PackageCheck, Search } from 'lucide-react';
-import { formatINR } from '../lib/format';
+import { MessageCircle, PackageCheck, Search } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { buildWhatsAppGeneralUrl, formatINR } from '../lib/format';
 import type { Order } from '../types';
 
 const STATUS_STEPS = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'];
 
 export function TrackOrderPage() {
+  const { orders, storefront } = useStore();
   const initialCode = new URLSearchParams(window.location.search).get('orderCode') || '';
   const [orderCode, setOrderCode] = useState(initialCode);
   const [phone, setPhone] = useState('');
-  const [order, setOrder] = useState<Order | null>(null);
+  const [order, setOrder] = useState<Order | null>(() =>
+    initialCode ? orders.find((o) => o.order_code.toUpperCase() === initialCode.toUpperCase()) || null : null
+  );
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     document.title = 'Track Your Order — NAHID FASHION DESIGNER';
   }, []);
 
-  const handleLookup = async (e: React.FormEvent) => {
+  const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
-    try {
-      const res = await fetch(
-        `/api/orders/track?orderCode=${encodeURIComponent(orderCode.trim())}&phone=${encodeURIComponent(phone.trim())}`
-      );
-      const data = (await res.json()) as { order?: Order; error?: string };
-      if (!res.ok || !data.order) {
-        setOrder(null);
-        setError(data.error || 'Order not found.');
-        return;
-      }
-      setOrder(data.order);
-    } catch {
-      setError('Unable to check order status right now.');
-    } finally {
-      setLoading(false);
+    const code = orderCode.trim().toUpperCase();
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    const match = orders.find((o) => {
+      const oDigits = o.customer_phone.replace(/\D/g, '').slice(-10);
+      return o.order_code.toUpperCase() === code && (!digits || oDigits === digits);
+    });
+    if (!match) {
+      setOrder(null);
+      setError('No matching order found on this device. Please check your Order ID or confirm directly on WhatsApp.');
+      return;
     }
+    setOrder(match);
   };
 
   const currentIdx = order ? STATUS_STEPS.indexOf(order.order_status) : -1;
@@ -82,18 +80,26 @@ export function TrackOrderPage() {
         <div className="flex items-end sm:col-span-3">
           <button
             type="submit"
-            disabled={loading}
-            className="inline-flex h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+            className="inline-flex h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF]"
           >
             <Search className="h-3.5 w-3.5" />
-            <span>{loading ? 'Checking...' : 'Track'}</span>
+            <span>Track</span>
           </button>
         </div>
       </form>
 
       {error && (
-        <div className="mt-6 rounded-lg border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800">
-          {error}
+        <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-lg border border-[#CBD5E1] bg-[#F4F8FF] px-5 py-4 text-sm text-[#0F172A] sm:flex-row sm:items-center">
+          <span>{error}</span>
+          <a
+            href={buildWhatsAppGeneralUrl(storefront?.settings?.whatsapp_number)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] shrink-0"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>Check via WhatsApp</span>
+          </a>
         </div>
       )}
 

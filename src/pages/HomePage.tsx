@@ -16,6 +16,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
 import { useStore } from '../context/StoreContext';
+import { BOUTIQUE_SHOP_PHOTO } from '../data/fallbackCatalog';
 import { buildWhatsAppGeneralUrl, formatINR, getOfferTypeLabel } from '../lib/format';
 import { smoothScrollToId } from '../lib/scroll';
 
@@ -71,35 +72,29 @@ export function HomePage() {
     }
   };
 
-  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+  const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newsletterEmail.trim()) return;
+    const trimmed = newsletterEmail.trim().toLowerCase();
+    if (!trimmed) return;
     setSubmittingNews(true);
     try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: newsletterEmail }),
-      });
-      const data = (await res.json()) as { message?: string; error?: string };
-      if (!res.ok) {
-        showToast(data.error || 'Unable to subscribe.', 'error');
-        return;
+      const existing = JSON.parse(localStorage.getItem('nfd_newsletter_emails_v1') || '[]') as string[];
+      if (!existing.includes(trimmed)) {
+        localStorage.setItem('nfd_newsletter_emails_v1', JSON.stringify([trimmed, ...existing]));
       }
-      showToast(data.message || 'Subscribed to private previews.');
-      setNewsletterEmail('');
     } catch {
-      showToast('Unable to subscribe right now.', 'error');
-    } finally {
-      setSubmittingNews(false);
+      // ignore storage errors
     }
+    showToast('Subscribed to private previews.');
+    setNewsletterEmail('');
+    setSubmittingNews(false);
   };
 
   const lookbookImages = (storefront?.products || [])
     .slice(0, 6)
     .map((p) => ({ src: p.images[0], name: p.name, slug: p.slug }));
 
-  const heroImage = hero?.image_url || '/assets/aistudio/image_063fc534.png';
+  const heroImage = BOUTIQUE_SHOP_PHOTO || hero?.image_url;
 
   const whatsappUrl = buildWhatsAppGeneralUrl(settings.whatsapp_number);
 
@@ -213,14 +208,14 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Right Side: Editorial Fashion Photograph */}
-          <div className="lg:col-span-6">
-            <div className="h-full min-h-[380px] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F4F8FF] shadow-sm lg:min-h-[500px]">
+          {/* Right Side: Boutique Shop Showcase Photograph */}
+          <div className="flex items-center justify-center lg:col-span-6 lg:justify-end">
+            <div className="aspect-[3/4] w-full max-w-[440px] max-h-[580px] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#0F172A] shadow-md">
               <SafeImage
                 src={heroImage}
-                alt="Nahid Fashion Designer couture bridal and designer collection"
+                alt="Nahid Fashion Designer Boutique Shop — Ladies Tailoring and Designer Boutique"
                 fallbackTitle="NAHID FASHION DESIGNER"
-                className="h-full w-full object-cover object-top lg:h-full"
+                className="h-full w-full object-cover object-center"
               />
             </div>
           </div>

@@ -13,7 +13,7 @@ import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
 import { useStore } from '../context/StoreContext';
 import { buildWhatsAppProductUrl, formatINR } from '../lib/format';
-import type { Product, Review } from '../types';
+import { FALLBACK_PRODUCTS } from '../data/fallbackCatalog';
 
 export function ProductDetailPage({ slug }: { slug: string }) {
   const {
@@ -22,59 +22,51 @@ export function ProductDetailPage({ slug }: { slug: string }) {
     wishlistIds,
     toggleWishlist,
     storefront,
-    authToken,
+    profile,
+    addReview,
     showToast,
   } = useStore();
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [ratingSummary, setRatingSummary] = useState<{ average: number; count: number }>({
-    average: 0,
-    count: 0,
-  });
-  const [related, setRelated] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const catalog = storefront?.products?.length ? storefront.products : FALLBACK_PRODUCTS;
+  const product = catalog.find((p) => p.slug === slug) || null;
+  const reviews = product
+    ? storefront.reviews.filter((r) => r.product_id === product.id && r.is_approved)
+    : [];
+  const ratingSummary = {
+    average:
+      reviews.length > 0
+        ? Number((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1))
+        : 0,
+    count: reviews.length,
+  };
+  const related = product
+    ? catalog
+        .filter((p) => p.id !== product.id && p.category_slug === product.category_slug)
+        .slice(0, 4)
+    : [];
+
   const [activeImageIdx, setActiveImageIdx] = useState(0);
-  const [selectedSize, setSelectedSize] = useState('');
-  const [selectedColor, setSelectedColor] = useState('');
+  const [selectedSize, setSelectedSize] = useState(() => product?.sizes[0] || 'Standard');
+  const [selectedColor, setSelectedColor] = useState(() => product?.colors[0] || 'Original');
   const [quantity, setQuantity] = useState(1);
 
   const [reviewRating, setReviewRating] = useState(5);
+  const [reviewAuthor, setReviewAuthor] = useState(profile.name || '');
   const [reviewTitle, setReviewTitle] = useState('');
   const [reviewCity, setReviewCity] = useState('');
   const [reviewComment, setReviewComment] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
-    setLoading(true);
     setActiveImageIdx(0);
     setQuantity(1);
-    fetch(`/api/products/${encodeURIComponent(slug)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.product) {
-          setProduct(data.product);
-          setSelectedSize(data.product.sizes[0] || 'Standard');
-          setSelectedColor(data.product.colors[0] || 'Original');
-          setReviews(data.reviews || []);
-          setRatingSummary(data.ratingSummary || { average: 0, count: 0 });
-          setRelated(data.related || []);
-          document.title = `${data.product.name} — NAHID FASHION DESIGNER`;
-        } else {
-          setProduct(null);
-        }
-      })
-      .catch(() => setProduct(null))
-      .finally(() => setLoading(false));
-  }, [slug]);
-
-  if (loading) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 lg:px-8">
-        <p className="font-serif text-2xl text-[#0F172A]">Loading garment details...</p>
-      </div>
-    );
-  }
+    if (product) {
+      setSelectedSize(product.sizes[0] || 'Standard');
+      setSelectedColor(product.colors[0] || 'Original');
+      document.title = `${product.name} — NAHID FASHION DESIGNER`;
+    } else {
+      document.title = 'Piece Not Found — NAHID FASHION DESIGNER';
+    }
+  }, [slug, product]);
 
   if (!product) {
     return (
@@ -119,47 +111,23 @@ export function ProductDetailPage({ slug }: { slug: string }) {
     navigate('/checkout');
   };
 
-  const handleReviewSubmit = async (e: React.FormEvent) => {
+  const handleReviewSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!authToken) {
-      showToast('Please sign in to post a customer review.', 'info');
-      navigate('/account');
-      return;
-    }
-    setSubmittingReview(true);
-    try {
-      const res = await fetch(`/api/products/${product.id}/reviews`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          rating: reviewRating,
-          title: reviewTitle,
-          city: reviewCity,
-          comment: reviewComment,
-        }),
-      });
-      const data = (await res.json()) as { review?: Review; error?: string };
-      if (!res.ok || !data.review) {
-        showToast(data.error || 'Could not submit review.', 'error');
-        return;
-      }
-      const nextReviews = [data.review, ...reviews];
-      setReviews(nextReviews);
-      const avg = Number(
-        (nextReviews.reduce((s, r) => s + r.rating, 0) / nextReviews.length).toFixed(1)
-      );
-      setRatingSummary({ average: avg, count: nextReviews.length });
-      setReviewTitle('');
-      setReviewComment('');
-      showToast('Thank you for sharing your review.');
-    } catch {
-      showToast('Network error submitting review.', 'error');
-    } finally {
-      setSubmittingReview(false);
-    }
+    if (!reviewComment.trim()) return;
+    addReview({
+      product_id: product.id,
+      product_name: product.name,
+      product_slug: product.slug,
+      author_name: reviewAuthor.trim() || 'Verified Patron',
+      author_city: reviewCity.trim(),
+      rating: reviewRating,
+      title: reviewTitle.trim(),
+      comment: reviewComment.trim(),
+      show_on_home: 1,
+    });
+    setReviewTitle('');
+    setReviewComment('');
+    showToast('Thank you for sharing your review.');
   };
 
   const productLdJson = {
@@ -473,9 +441,9 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input
                   type="text"
-                  value={reviewTitle}
-                  onChange={(e) => setReviewTitle(e.target.value)}
-                  placeholder="Headline (optional)"
+                  value={reviewAuthor}
+                  onChange={(e) => setReviewAuthor(e.target.value)}
+                  placeholder="Your Name (optional)"
                   className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm focus:border-[#1D4ED8] focus:outline-none"
                 />
                 <input
@@ -486,6 +454,13 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
+              <input
+                type="text"
+                value={reviewTitle}
+                onChange={(e) => setReviewTitle(e.target.value)}
+                placeholder="Review Headline (optional)"
+                className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm focus:border-[#1D4ED8] focus:outline-none"
+              />
               <textarea
                 rows={3}
                 required
@@ -496,10 +471,9 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               />
               <button
                 type="submit"
-                disabled={submittingReview}
-                className="rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                className="rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
               >
-                {submittingReview ? 'Submitting...' : authToken ? 'Submit Review' : 'Sign In to Review'}
+                Submit Review
               </button>
             </form>
           </div>

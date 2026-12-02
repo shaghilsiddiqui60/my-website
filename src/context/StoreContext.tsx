@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { getFallbackStorefront } from '../data/fallbackCatalog';
 import { smoothScrollToTop } from '../lib/scroll';
-import type { CartItem, Product, StorefrontData, UserProfile } from '../types';
+import type { Address, CartItem, Order, Product, Review, StorefrontData } from '../types';
 
 interface ToastState {
   id: number;
@@ -8,14 +9,24 @@ interface ToastState {
   tone: 'success' | 'error' | 'info';
 }
 
+export interface ClientProfile {
+  name: string;
+  email: string;
+  phone: string;
+}
+
 interface StoreContextValue {
   currentPath: string;
   navigate: (path: string) => void;
-  storefront: StorefrontData | null;
+  storefront: StorefrontData;
   loadingStorefront: boolean;
-  refreshStorefront: () => Promise<void>;
+  updateStorefrontData: (updater: (prev: StorefrontData) => StorefrontData) => void;
+  resetStorefrontData: () => void;
   cart: CartItem[];
-  addToCart: (product: Product, options?: { size?: string; color?: string; quantity?: number; openDrawer?: boolean }) => void;
+  addToCart: (
+    product: Product,
+    options?: { size?: string; color?: string; quantity?: number; openDrawer?: boolean }
+  ) => void;
   updateCartQty: (productId: number, size: string, color: string, quantity: number) => void;
   removeFromCart: (productId: number, size: string, color: string) => void;
   clearCart: () => void;
@@ -25,56 +36,101 @@ interface StoreContextValue {
   setAppliedCoupon: (coupon: { code: string; discountAmount: number; offerTitle?: string } | null) => void;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
-  authToken: string | null;
-  user: UserProfile | null;
-  setCustomerSession: (token: string | null, user: UserProfile | null) => void;
-  adminToken: string | null;
-  adminUser: UserProfile | null;
-  setAdminSession: (token: string | null, user: UserProfile | null) => void;
   wishlistIds: number[];
-  toggleWishlist: (productId: number) => Promise<void>;
+  toggleWishlist: (productId: number) => void;
+  orders: Order[];
+  saveOrder: (order: Order) => void;
+  updateOrderStatus: (orderId: number, orderStatus: string) => void;
+  addresses: Address[];
+  addAddress: (addr: Omit<Address, 'id'>) => void;
+  deleteAddress: (id: number) => void;
+  profile: ClientProfile;
+  updateProfile: (next: ClientProfile) => void;
+  addReview: (review: Omit<Review, 'id' | 'created_at' | 'is_verified_purchase' | 'is_approved'>) => void;
   showToast: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 const CART_STORAGE_KEY = 'nfd_shopping_bag_v1';
+const WISHLIST_STORAGE_KEY = 'nfd_wishlist_v1';
+const ORDERS_STORAGE_KEY = 'nfd_orders_v1';
+const ADDRESSES_STORAGE_KEY = 'nfd_addresses_v1';
+const PROFILE_STORAGE_KEY = 'nfd_client_profile_v1';
+const STOREFRONT_STORAGE_KEY = 'nfd_studio_storefront_v2';
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function buildInitialStorefront(): StorefrontData {
+  const defaults = getFallbackStorefront();
+  const saved = readJson<Partial<StorefrontData> | null>(STOREFRONT_STORAGE_KEY, null);
+  if (!saved || !Array.isArray(saved.products) || saved.products.length === 0) {
+    return defaults;
+  }
+  const products = saved.products;
+  return {
+    settings: { ...defaults.settings, ...(saved.settings || {}) },
+    categories: saved.categories?.length ? saved.categories : defaults.categories,
+    banners: defaults.banners,
+    offers: saved.offers?.length ? saved.offers : defaults.offers,
+    products,
+    newArrivals: products.filter((p) => p.is_active && p.is_new_arrival),
+    trending: products.filter((p) => p.is_active && p.is_trending),
+    bestSellers: products.filter((p) => p.is_active && p.is_best_seller),
+    reviews: saved.reviews?.length ? saved.reviews : defaults.reviews,
+  };
+}
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname + window.location.search);
-  const [storefront, setStorefront] = useState<StorefrontData | null>(null);
-  const [loadingStorefront, setLoadingStorefront] = useState<boolean>(true);
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as CartItem[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [currentPath, setCurrentPath] = useState<string>(
+    () => window.location.pathname + window.location.search
+  );
+  const [storefront, setStorefront] = useState<StorefrontData>(() => buildInitialStorefront());
+  const [cart, setCart] = useState<CartItem[]>(() => readJson<CartItem[]>(CART_STORAGE_KEY, []));
+  const [wishlistIds, setWishlistIds] = useState<number[]>(() =>
+    readJson<number[]>(WISHLIST_STORAGE_KEY, [])
+  );
+  const [orders, setOrders] = useState<Order[]>(() => readJson<Order[]>(ORDERS_STORAGE_KEY, []));
+  const [addresses, setAddresses] = useState<Address[]>(() =>
+    readJson<Address[]>(ADDRESSES_STORAGE_KEY, [])
+  );
+  const [profile, setProfile] = useState<ClientProfile>(() =>
+    readJson<ClientProfile>(PROFILE_STORAGE_KEY, { name: '', email: '', phone: '' })
+  );
+
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
     discountAmount: number;
     offerTitle?: string;
   } | null>(null);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
-
-  // Auth tokens kept strictly in React memory (never persisted in localStorage/sessionStorage)
-  const [authToken, setAuthToken] = useState<string | null>(null);
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [adminUser, setAdminUser] = useState<UserProfile | null>(null);
-
-  const [wishlistIds, setWishlistIds] = useState<number[]>([]);
   const [toast, setToast] = useState<ToastState | null>(null);
 
-  const showToast = useCallback((message: string, tone: 'success' | 'error' | 'info' = 'success') => {
-    const id = Date.now();
-    setToast({ id, message, tone });
-    window.setTimeout(() => {
-      setToast((prev) => (prev && prev.id === id ? null : prev));
-    }, 3600);
-  }, []);
+  const showToast = useCallback(
+    (message: string, tone: 'success' | 'error' | 'info' = 'success') => {
+      const id = Date.now();
+      setToast({ id, message, tone });
+      window.setTimeout(() => {
+        setToast((prev) => (prev && prev.id === id ? null : prev));
+      }, 3600);
+    },
+    []
+  );
 
   const navigate = useCallback((path: string) => {
     if (path !== window.location.pathname + window.location.search) {
@@ -92,56 +148,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('popstate', handlePop);
   }, []);
 
-  const refreshStorefront = useCallback(async () => {
-    try {
-      const res = await fetch('/api/storefront');
-      if (res.ok) {
-        const data = (await res.json()) as StorefrontData;
-        setStorefront(data);
-      }
-    } catch {
-      // ignore transient network failure
-    } finally {
-      setLoadingStorefront(false);
-    }
-  }, []);
-
   useEffect(() => {
-    refreshStorefront();
-  }, [refreshStorefront]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    } catch {
-      // ignore storage quota errors
-    }
+    writeJson(CART_STORAGE_KEY, cart);
   }, [cart]);
 
-  const setCustomerSession = useCallback((token: string | null, nextUser: UserProfile | null) => {
-    setAuthToken(token);
-    setUser(nextUser);
-    if (!token) {
-      setWishlistIds([]);
-    }
-  }, []);
-
-  const setAdminSession = useCallback((token: string | null, nextUser: UserProfile | null) => {
-    setAdminToken(token);
-    setAdminUser(nextUser);
-  }, []);
+  useEffect(() => {
+    writeJson(WISHLIST_STORAGE_KEY, wishlistIds);
+  }, [wishlistIds]);
 
   useEffect(() => {
-    if (!authToken) return;
-    fetch('/api/account/wishlist', {
-      headers: { Authorization: `Bearer ${authToken}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.productIds) setWishlistIds(data.productIds);
-      })
-      .catch(() => {});
-  }, [authToken]);
+    writeJson(ORDERS_STORAGE_KEY, orders);
+  }, [orders]);
+
+  useEffect(() => {
+    writeJson(ADDRESSES_STORAGE_KEY, addresses);
+  }, [addresses]);
+
+  useEffect(() => {
+    writeJson(PROFILE_STORAGE_KEY, profile);
+  }, [profile]);
+
+  const updateStorefrontData = useCallback((updater: (prev: StorefrontData) => StorefrontData) => {
+    setStorefront((prev) => {
+      const next = updater(prev);
+      const synced: StorefrontData = {
+        ...next,
+        newArrivals: next.products.filter((p) => p.is_active && p.is_new_arrival),
+        trending: next.products.filter((p) => p.is_active && p.is_trending),
+        bestSellers: next.products.filter((p) => p.is_active && p.is_best_seller),
+      };
+      writeJson(STOREFRONT_STORAGE_KEY, synced);
+      return synced;
+    });
+  }, []);
+
+  const resetStorefrontData = useCallback(() => {
+    try {
+      localStorage.removeItem(STOREFRONT_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setStorefront(getFallbackStorefront());
+  }, []);
 
   const addToCart = useCallback(
     (
@@ -192,22 +240,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const updateCartQty = useCallback((productId: number, size: string, color: string, quantity: number) => {
-    setCart((prev) =>
-      prev
-        .map((item) => {
-          if (item.productId === productId && item.size === size && item.color === color) {
-            return { ...item, quantity: Math.max(0, Math.min(item.maxStock, quantity)) };
-          }
-          return item;
-        })
-        .filter((item) => item.quantity > 0)
-    );
-  }, []);
+  const updateCartQty = useCallback(
+    (productId: number, size: string, color: string, quantity: number) => {
+      setCart((prev) =>
+        prev
+          .map((item) => {
+            if (item.productId === productId && item.size === size && item.color === color) {
+              return { ...item, quantity: Math.max(0, Math.min(item.maxStock, quantity)) };
+            }
+            return item;
+          })
+          .filter((item) => item.quantity > 0)
+      );
+    },
+    []
+  );
 
   const removeFromCart = useCallback((productId: number, size: string, color: string) => {
     setCart((prev) =>
-      prev.filter((item) => !(item.productId === productId && item.size === size && item.color === color))
+      prev.filter(
+        (item) => !(item.productId === productId && item.size === size && item.color === color)
+      )
     );
   }, []);
 
@@ -217,35 +270,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleWishlist = useCallback(
-    async (productId: number) => {
-      if (!authToken) {
-        showToast('Please sign in to save pieces to your wishlist.', 'info');
-        navigate('/account');
-        return;
-      }
-      try {
-        const res = await fetch('/api/account/wishlist', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`,
-          },
-          body: JSON.stringify({ productId }),
-        });
-        const data = (await res.json()) as { saved?: boolean; error?: string };
-        if (!res.ok) {
-          showToast(data.error || 'Unable to update wishlist.', 'error');
-          return;
-        }
-        setWishlistIds((prev) =>
-          data.saved ? Array.from(new Set([...prev, productId])) : prev.filter((id) => id !== productId)
+    (productId: number) => {
+      setWishlistIds((prev) => {
+        const exists = prev.includes(productId);
+        showToast(
+          exists ? 'Removed from your wishlist.' : 'Saved to your wishlist.',
+          exists ? 'info' : 'success'
         );
-        showToast(data.saved ? 'Saved to your wishlist.' : 'Removed from wishlist.', 'info');
-      } catch {
-        showToast('Network error updating wishlist.', 'error');
-      }
+        return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
+      });
     },
-    [authToken, navigate, showToast]
+    [showToast]
+  );
+
+  const saveOrder = useCallback((order: Order) => {
+    setOrders((prev) => [order, ...prev]);
+  }, []);
+
+  const updateOrderStatus = useCallback((orderId: number, orderStatus: string) => {
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? { ...o, order_status: orderStatus, updated_at: new Date().toISOString() }
+          : o
+      )
+    );
+  }, []);
+
+  const addAddress = useCallback((addr: Omit<Address, 'id'>) => {
+    setAddresses((prev) => [{ ...addr, id: Date.now() }, ...prev]);
+  }, []);
+
+  const deleteAddress = useCallback((id: number) => {
+    setAddresses((prev) => prev.filter((a) => a.id !== id));
+  }, []);
+
+  const updateProfile = useCallback((next: ClientProfile) => {
+    setProfile(next);
+  }, []);
+
+  const addReview = useCallback(
+    (rev: Omit<Review, 'id' | 'created_at' | 'is_verified_purchase' | 'is_approved'>) => {
+      const nextReview: Review = {
+        ...rev,
+        id: Date.now(),
+        is_verified_purchase: 1,
+        is_approved: 1,
+        created_at: new Date().toISOString(),
+      };
+      updateStorefrontData((prev) => ({
+        ...prev,
+        reviews: [nextReview, ...prev.reviews],
+      }));
+    },
+    [updateStorefrontData]
   );
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -257,8 +335,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         currentPath,
         navigate,
         storefront,
-        loadingStorefront,
-        refreshStorefront,
+        loadingStorefront: false,
+        updateStorefrontData,
+        resetStorefrontData,
         cart,
         addToCart,
         updateCartQty,
@@ -270,14 +349,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setAppliedCoupon,
         isCartOpen,
         setIsCartOpen,
-        authToken,
-        user,
-        setCustomerSession,
-        adminToken,
-        adminUser,
-        setAdminSession,
         wishlistIds,
         toggleWishlist,
+        orders,
+        saveOrder,
+        updateOrderStatus,
+        addresses,
+        addAddress,
+        deleteAddress,
+        profile,
+        updateProfile,
+        addReview,
         showToast,
       }}
     >

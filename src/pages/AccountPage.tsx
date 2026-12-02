@@ -1,315 +1,90 @@
 import React, { useEffect, useState } from 'react';
-import { Heart, LogOut, MapPin, Package, Plus, Trash2, User } from 'lucide-react';
+import { Heart, MapPin, Package, Plus, Trash2, User } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
 import { formatINR } from '../lib/format';
-import type { Address, Order, Product } from '../types';
 
 export function AccountPage() {
-  const { authToken, user, setCustomerSession, navigate, showToast } = useStore();
-
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const {
+    storefront,
+    orders,
+    wishlistIds,
+    addresses,
+    addAddress,
+    deleteAddress,
+    profile,
+    updateProfile,
+    navigate,
+    showToast,
+  } = useStore();
 
   const [activeTab, setActiveTab] = useState<'orders' | 'wishlist' | 'addresses' | 'profile'>('orders');
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [wishlistProducts, setWishlistProducts] = useState<Product[]>([]);
-  const [addresses, setAddresses] = useState<Address[]>([]);
 
   const [addrLabel, setAddrLabel] = useState('Home');
-  const [addrName, setAddrName] = useState('');
-  const [addrPhone, setAddrPhone] = useState('');
+  const [addrName, setAddrName] = useState(profile.name || '');
+  const [addrPhone, setAddrPhone] = useState(profile.phone || '');
   const [addrLine, setAddrLine] = useState('');
   const [addrCity, setAddrCity] = useState('');
   const [addrDistrict, setAddrDistrict] = useState('');
   const [addrState, setAddrState] = useState('Uttar Pradesh');
   const [addrPin, setAddrPin] = useState('');
 
-  const [profileName, setProfileName] = useState(user?.name || '');
-  const [profilePhone, setProfilePhone] = useState(user?.phone || '');
+  const [profileName, setProfileName] = useState(profile.name || '');
+  const [profileEmail, setProfileEmail] = useState(profile.email || '');
+  const [profilePhone, setProfilePhone] = useState(profile.phone || '');
 
   useEffect(() => {
-    document.title = 'My Account — NAHID FASHION DESIGNER';
+    document.title = 'My Wardrobe & Account — NAHID FASHION DESIGNER';
   }, []);
 
-  useEffect(() => {
-    if (!authToken) return;
-    if (user) {
-      setProfileName(user.name);
-      setProfilePhone(user.phone || '');
-    }
+  const wishlistProducts = storefront.products.filter((p) => wishlistIds.includes(p.id));
 
-    const headers = { Authorization: `Bearer ${authToken}` };
-    fetch('/api/account/orders', { headers })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { orders?: Order[] } | null) => d?.orders && setOrders(d.orders))
-      .catch(() => {});
-    fetch('/api/account/wishlist', { headers })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { products?: Product[] } | null) => d?.products && setWishlistProducts(d.products))
-      .catch(() => {});
-    fetch('/api/account/addresses', { headers })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { addresses?: Address[] } | null) => d?.addresses && setAddresses(d.addresses))
-      .catch(() => {});
-  }, [authToken, user]);
-
-  const handleAuthSubmit = async (e: React.FormEvent) => {
+  const handleAddAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
-    try {
-      if (authMode === 'login') {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error || 'Login failed.', 'error');
-          return;
-        }
-        setCustomerSession(data.token, data.user);
-        showToast(`Welcome back, ${data.user.name}.`);
-      } else if (authMode === 'register') {
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, phone, password }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error || 'Registration failed.', 'error');
-          return;
-        }
-        setCustomerSession(data.token, data.user);
-        showToast('Your account has been created.');
-      } else {
-        const res = await fetch('/api/auth/reset-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, phone, newPassword: password }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error || 'Password reset failed.', 'error');
-          return;
-        }
-        showToast(data.message || 'Password updated. Please sign in.');
-        setAuthMode('login');
-        setPassword('');
-      }
-    } catch {
-      showToast('Network error.', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleAddAddress = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!authToken) return;
-    const res = await fetch('/api/account/addresses', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify({
-        label: addrLabel,
-        full_name: addrName,
-        phone: addrPhone,
-        address_line: addrLine,
-        city: addrCity,
-        district: addrDistrict,
-        state: addrState,
-        pin_code: addrPin,
-        is_default: addresses.length === 0,
-      }),
+    addAddress({
+      label: addrLabel || 'Home',
+      full_name: addrName.trim(),
+      phone: addrPhone.trim(),
+      address_line: addrLine.trim(),
+      city: addrCity.trim(),
+      district: addrDistrict.trim(),
+      state: addrState.trim(),
+      pin_code: addrPin.trim(),
+      is_default: addresses.length === 0 ? 1 : 0,
     });
-    const data = await res.json();
-    if (!res.ok) {
-      showToast(data.error || 'Could not save address.', 'error');
-      return;
-    }
-    setAddresses((prev) => [data.address, ...prev]);
     setAddrName('');
     setAddrPhone('');
     setAddrLine('');
     setAddrCity('');
     setAddrDistrict('');
     setAddrPin('');
-    showToast('Address saved.');
+    showToast('Address saved for quick checkout.');
   };
 
-  const handleDeleteAddress = async (id: number) => {
-    if (!authToken) return;
-    await fetch(`/api/account/addresses/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${authToken}` },
-    });
-    setAddresses((prev) => prev.filter((a) => a.id !== id));
-    showToast('Address removed.', 'info');
-  };
-
-  const handleUpdateProfile = async (e: React.FormEvent) => {
+  const handleUpdateProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!authToken) return;
-    const res = await fetch('/api/auth/profile', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`,
-      },
-      body: JSON.stringify({ name: profileName, phone: profilePhone }),
+    updateProfile({
+      name: profileName.trim(),
+      email: profileEmail.trim(),
+      phone: profilePhone.trim(),
     });
-    const data = await res.json();
-    if (!res.ok) {
-      showToast(data.error || 'Unable to update profile.', 'error');
-      return;
-    }
-    setCustomerSession(authToken, data.user);
-    showToast('Profile updated.');
+    showToast('Preferences saved on this device.');
   };
-
-  if (!authToken || !user) {
-    return (
-      <div className="mx-auto max-w-md px-4 py-16">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 shadow-xs">
-          <p className="text-xs font-semibold tracking-[0.16em] text-[#1D4ED8] uppercase">
-            Client Account
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold text-[#0F172A]">
-            {authMode === 'login'
-              ? 'Sign In'
-              : authMode === 'register'
-                ? 'Create Account'
-                : 'Reset Password'}
-          </h1>
-
-          <div className="mt-5 flex border-b border-[#E2E8F0] text-xs font-semibold">
-            {[
-              { id: 'login', label: 'Sign In' },
-              { id: 'register', label: 'Register' },
-              { id: 'reset', label: 'Reset Password' },
-            ].map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setAuthMode(m.id as 'login' | 'register' | 'reset')}
-                className={`border-b-2 px-3 py-2.5 transition-colors ${
-                  authMode === m.id
-                    ? 'border-[#1D4ED8] text-[#1D4ED8]'
-                    : 'border-transparent text-[#64748B] hover:text-[#0F172A]'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={handleAuthSubmit} className="mt-6 space-y-4">
-            {authMode === 'register' && (
-              <div>
-                <label className="block text-xs font-medium text-[#334E68]">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium text-[#334E68]">Email Address</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            {(authMode === 'register' || authMode === 'reset') && (
-              <div>
-                <label className="block text-xs font-medium text-[#334E68]">
-                  {authMode === 'reset' ? 'Registered Phone Number (for verification)' : 'Mobile Phone Number'}
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="10-digit mobile number"
-                  className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium text-[#334E68]">
-                {authMode === 'reset' ? 'New Password (min 8 chars)' : 'Password'}
-              </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-lg bg-[#1D4ED8] py-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
-            >
-              {submitting
-                ? 'Please wait...'
-                : authMode === 'login'
-                  ? 'Sign In'
-                  : authMode === 'register'
-                    ? 'Create Account'
-                    : 'Update Password'}
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-6 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold tracking-[0.16em] text-[#1D4ED8] uppercase">
-            Client Portal
+            Client Wardrobe
           </p>
           <h1 className="mt-1 font-serif text-4xl font-semibold text-[#0F172A]">
-            Welcome, {user.name}
+            {profile.name ? `Welcome, ${profile.name}` : 'My Orders, Wishlist & Addresses'}
           </h1>
-          <p className="mt-1 text-sm text-[#64748B]">{user.email}</p>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Saved locally on your browser for quick checkout and piece bookmarking.
+          </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setCustomerSession(null, null);
-            showToast('Signed out.', 'info');
-          }}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:text-[#1D4ED8] self-start"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>Sign Out</span>
-        </button>
       </div>
 
       <div className="mt-6 flex gap-2 overflow-x-auto border-b border-[#E2E8F0] pb-3">
@@ -317,7 +92,7 @@ export function AccountPage() {
           { id: 'orders', label: `Order History (${orders.length})`, icon: Package },
           { id: 'wishlist', label: `Wishlist (${wishlistProducts.length})`, icon: Heart },
           { id: 'addresses', label: `Saved Addresses (${addresses.length})`, icon: MapPin },
-          { id: 'profile', label: 'Profile Settings', icon: User },
+          { id: 'profile', label: 'Client Preferences', icon: User },
         ].map((tab) => {
           const Icon = tab.icon;
           return (
@@ -435,7 +210,10 @@ export function AccountPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleDeleteAddress(addr.id)}
+                      onClick={() => {
+                        deleteAddress(addr.id);
+                        showToast('Address removed.', 'info');
+                      }}
                       aria-label="Delete address"
                       className="p-1 text-[#94A3B8] hover:text-red-700"
                     >
@@ -535,7 +313,7 @@ export function AccountPage() {
             onSubmit={handleUpdateProfile}
             className="max-w-lg space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-6"
           >
-            <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">Profile Information</h2>
+            <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">Client Preferences</h2>
             <div>
               <label className="block text-xs font-medium text-[#334E68]">Full Name</label>
               <input
@@ -543,6 +321,15 @@ export function AccountPage() {
                 required
                 value={profileName}
                 onChange={(e) => setProfileName(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#334E68]">Email Address</label>
+              <input
+                type="email"
+                value={profileEmail}
+                onChange={(e) => setProfileEmail(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
               />
             </div>

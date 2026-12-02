@@ -18,11 +18,12 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
+import { BRAND_DP_LOGO } from '../data/fallbackCatalog';
 import { buildWhatsAppGeneralUrl } from '../lib/format';
 import { smoothScrollToId } from '../lib/scroll';
 
 export function Navbar() {
-  const { currentPath, navigate, storefront, cartCount, setIsCartOpen, user } = useStore();
+  const { currentPath, navigate, storefront, cartCount, setIsCartOpen, profile } = useStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -127,9 +128,11 @@ export function Navbar() {
                   <div className="px-5 pt-5 pb-4 border-b border-[#E2E8F0]">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white shadow-sm">
-                          <Sparkles className="h-5 w-5" />
-                        </div>
+                        <img
+                          src={BRAND_DP_LOGO}
+                          alt="Nahid Fashion Designer DP"
+                          className="h-11 w-11 shrink-0 rounded-full object-cover border border-[#CBD5E1] shadow-xs"
+                        />
                         <div className="min-w-0">
                           <p className="truncate font-serif text-base font-bold tracking-wide text-[#0F172A]">
                             {brandName}
@@ -243,7 +246,7 @@ export function Navbar() {
         <header className="border-b border-[#E2E8F0]">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             {/* Left: Brand Logo */}
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
@@ -258,9 +261,16 @@ export function Navbar() {
                   e.preventDefault();
                   navigate('/');
                 }}
-                className="font-serif text-lg font-bold tracking-[0.06em] text-[#0F172A] whitespace-nowrap shrink-0 sm:text-xl"
+                className="flex items-center gap-2.5 shrink-0"
               >
-                {brandName}
+                <img
+                  src={BRAND_DP_LOGO}
+                  alt="Nahid Fashion Designer Logo"
+                  className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover border border-[#CBD5E1] shadow-xs shrink-0"
+                />
+                <span className="font-serif text-[15px] font-bold tracking-[0.05em] text-[#0F172A] whitespace-nowrap sm:text-xl sm:tracking-[0.06em]">
+                  {brandName}
+                </span>
               </a>
             </div>
 
@@ -306,11 +316,13 @@ export function Navbar() {
                   navigate('/account');
                 }}
                 aria-label="Customer account"
-                title={user ? user.name : 'Account'}
+                title={profile.name || 'Account'}
                 className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-[#334E68] transition-colors hover:bg-[#F4F8FF] hover:text-[#1D4ED8] whitespace-nowrap shrink-0"
               >
                 <User className="h-4 w-4" />
-                <span className="hidden xl:inline">{user ? user.name.split(' ')[0] : 'Account'}</span>
+                <span className="hidden xl:inline">
+                  {profile.name ? profile.name.split(' ')[0] : 'Account'}
+                </span>
               </a>
 
               <button

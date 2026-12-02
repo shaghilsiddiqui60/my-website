@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MessageCircle, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { buildWhatsAppCartUrl, formatINR } from '../lib/format';
+import { validateFallbackCoupon } from '../data/fallbackCatalog';
 import { SafeImage } from './SafeImage';
 
 export function CartDrawer() {
@@ -33,44 +34,31 @@ export function CartDrawer() {
     discountAmount,
   });
 
-  const handleApplyCoupon = async (e: React.FormEvent) => {
+  const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
     const code = couponInput.trim();
     if (!code || cart.length === 0) return;
 
     setValidatingCoupon(true);
-    try {
-      const res = await fetch('/api/offers/validate-coupon', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          couponCode: code,
-          items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
-        }),
-      });
-      const data = (await res.json()) as {
-        valid?: boolean;
-        couponCode?: string;
-        discountAmount?: number;
-        offerTitle?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.valid) {
-        showToast(data.error || 'Coupon is not valid for these items.', 'error');
-        return;
-      }
-      setAppliedCoupon({
-        code: data.couponCode || code.toUpperCase(),
-        discountAmount: data.discountAmount || 0,
-        offerTitle: data.offerTitle,
-      });
-      setCouponInput('');
-      showToast(`Coupon ${data.couponCode} applied.`);
-    } catch {
-      showToast('Unable to validate coupon right now.', 'error');
-    } finally {
-      setValidatingCoupon(false);
+    const data = validateFallbackCoupon(
+      code,
+      cart.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      storefront.offers,
+      storefront.products
+    );
+    setValidatingCoupon(false);
+
+    if (!data.valid) {
+      showToast(data.error || 'Coupon is not valid for these items.', 'error');
+      return;
     }
+    setAppliedCoupon({
+      code: data.couponCode || code.toUpperCase(),
+      discountAmount: data.discountAmount || 0,
+      offerTitle: data.offerTitle,
+    });
+    setCouponInput('');
+    showToast(`Coupon ${data.couponCode} applied.`);
   };
 
   return (
