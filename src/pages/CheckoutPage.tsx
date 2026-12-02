@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, MessageCircle, ShieldCheck, Truck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { buildWhatsAppCartUrl, formatINR } from '../lib/format';
 import { validateFallbackCoupon } from '../data/fallbackCatalog';
-import type { Address, Order } from '../types';
+import type { Address, CartItem, Order } from '../types';
 
 export function CheckoutPage() {
   const {
@@ -32,13 +32,17 @@ export function CheckoutPage() {
   const [pinCode, setPinCode] = useState(defaultAddr?.pin_code || '');
   const [notes, setNotes] = useState('');
   const [couponInput, setCouponInput] = useState(appliedCoupon?.code || '');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'whatsapp'>('cod');
 
-  const [submitting, setSubmitting] = useState(false);
-  const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [confirmedInquiry, setConfirmedInquiry] = useState<{
+    order: Order;
+    whatsappUrl: string;
+  } | null>(null);
+
+  const waLaunchRef = useRef<HTMLAnchorElement | null>(null);
+  const [pendingWaUrl, setPendingWaUrl] = useState<string>('');
 
   useEffect(() => {
-    document.title = 'Checkout — NAHID FASHION DESIGNER';
+    document.title = 'Order Inquiry via WhatsApp — NAHID FASHION DESIGNER';
   }, []);
 
   const applySavedAddress = (addr: Address) => {
@@ -75,22 +79,40 @@ export function CheckoutPage() {
   const discount = appliedCoupon?.discountAmount || 0;
   const threshold = Number(storefront?.settings?.free_shipping_threshold || 4999);
   const standardFee = Number(storefront?.settings?.standard_delivery_fee || 199);
-  const codMax = Number(storefront?.settings?.cod_max_amount || 50000);
   const netMerchandise = Math.max(0, cartSubtotal - discount);
   const deliveryFee = cart.length === 0 ? 0 : netMerchandise >= threshold ? 0 : standardFee;
   const totalAmount = netMerchandise + deliveryFee;
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const buildLiveWhatsappUrl = (itemsList: CartItem[], codeRef?: string) =>
+    buildWhatsAppCartUrl({
+      whatsappNumber: storefront?.settings?.whatsapp_number,
+      items: itemsList,
+      couponCode: appliedCoupon?.code,
+      discountAmount: discount,
+      deliveryFee,
+      inquiryCode: codeRef,
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      customerEmail: customerEmail.trim(),
+      addressLine: addressLine.trim(),
+      city: city.trim(),
+      district: district.trim(),
+      state: stateVal.trim(),
+      pinCode: pinCode.trim(),
+      notes: notes.trim(),
+    });
+
+  const handleSendWhatsAppInquiry = (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) {
-      showToast('Your shopping bag is empty.', 'error');
+      showToast('Your inquiry bag is empty.', 'error');
       return;
     }
 
-    setSubmitting(true);
     const now = new Date().toISOString();
     const randomSuffix = Math.random().toString(36).slice(2, 6).toUpperCase();
     const orderCode = `NFD-${new Date().getFullYear()}-${randomSuffix}`;
+    const whatsappUrl = buildLiveWhatsappUrl(cart, orderCode);
 
     const order: Order = {
       id: Date.now(),
@@ -119,81 +141,80 @@ export function CheckoutPage() {
       coupon_code: appliedCoupon?.code || '',
       delivery_fee: deliveryFee,
       total_amount: totalAmount,
-      payment_method: paymentMethod,
-      payment_status: paymentMethod === 'cod' ? 'cash_on_delivery' : 'whatsapp_confirmation',
-      order_status: 'Pending',
+      payment_method: 'whatsapp',
+      payment_status: 'whatsapp_inquiry',
+      order_status: 'Inquiry Sent',
       notes: notes.trim(),
       created_at: now,
       updated_at: now,
     };
 
+    setPendingWaUrl(whatsappUrl);
+    if (waLaunchRef.current) {
+      waLaunchRef.current.href = whatsappUrl;
+      waLaunchRef.current.click();
+    }
     saveOrder(order);
-    setConfirmedOrder(order);
+    setConfirmedInquiry({ order, whatsappUrl });
     clearCart();
-    setSubmitting(false);
-    showToast(`Order ${order.order_code} recorded.`);
+    showToast('Redirecting your inquiry details to WhatsApp...');
   };
 
-  if (confirmedOrder) {
-    const whatsappConfirmUrl = buildWhatsAppCartUrl({
-      whatsappNumber: storefront?.settings?.whatsapp_number,
-      items: confirmedOrder.items.map((item) => ({
-        productId: item.productId,
-        slug: '',
-        name: item.name,
-        sku: item.sku,
-        image: item.image,
-        price: item.unitPrice,
-        regularPrice: item.unitPrice,
-        size: item.size,
-        color: item.color,
-        quantity: item.quantity,
-        maxStock: 99,
-      })),
-      couponCode: confirmedOrder.coupon_code || undefined,
-      discountAmount: confirmedOrder.discount_amount,
-    });
+  const hiddenWaAnchor = (
+    <a
+      ref={waLaunchRef}
+      href={pendingWaUrl || '#'}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="sr-only"
+      aria-hidden="true"
+    >
+      Open WhatsApp
+    </a>
+  );
+
+  if (confirmedInquiry) {
+    const { order, whatsappUrl } = confirmedInquiry;
 
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        {hiddenWaAnchor}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 sm:p-10">
           <div className="flex items-center gap-2.5 text-[#15803D]">
             <CheckCircle2 className="h-7 w-7" />
             <span className="text-xs font-semibold tracking-[0.14em] uppercase">
-              Order Saved
+              Ready for WhatsApp
             </span>
           </div>
           <h1 className="mt-3 font-serif text-3xl font-semibold text-[#0F172A] sm:text-4xl">
-            Thank you, {confirmedOrder.customer_name}
+            Thank you, {order.customer_name}
           </h1>
           <p className="mt-2 text-sm text-[#334E68]">
-            Your order <span className="font-mono font-semibold text-[#1D4ED8]">{confirmedOrder.order_code}</span> has been recorded. Confirm your fitting &amp; dispatch details with our Kasba Kandhala atelier on WhatsApp.
+            Your inquiry <span className="font-mono font-semibold text-[#1D4ED8]">{order.order_code}</span> is prepared with all your selected outfits, sizing, and address. Tap below if WhatsApp did not open automatically.
           </p>
 
           <div className="mt-6 grid grid-cols-1 gap-4 border-y border-[#E2E8F0] py-5 text-sm sm:grid-cols-2">
             <div>
               <p className="text-xs font-semibold text-[#64748B] uppercase">Delivery Address</p>
-              <p className="mt-1 text-[#0F172A]">{confirmedOrder.address_line}</p>
+              <p className="mt-1 text-[#0F172A]">{order.address_line}</p>
               <p className="text-[#334E68]">
-                {confirmedOrder.city}, {confirmedOrder.district}, {confirmedOrder.state} — {confirmedOrder.pin_code}
+                {order.city}, {order.district}, {order.state} — {order.pin_code}
               </p>
-              <p className="mt-1 text-xs text-[#64748B] tabular-nums">Phone: {confirmedOrder.customer_phone}</p>
+              <p className="mt-1 text-xs text-[#64748B] tabular-nums">Phone: {order.customer_phone}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#64748B] uppercase">Payment &amp; Summary</p>
-              <p className="mt-1 text-[#0F172A] uppercase">
-                Method: {confirmedOrder.payment_method === 'cod' ? 'Cash on Delivery' : 'WhatsApp Order Concierge'}
-              </p>
-              <p className="text-[#334E68] capitalize">Status: {confirmedOrder.order_status}</p>
+              <p className="text-xs font-semibold text-[#64748B] uppercase">Inquiry Summary</p>
+              <p className="mt-1 text-[#0F172A]">Direct WhatsApp Order Inquiry</p>
+              <p className="text-[#334E68]">No advance paid on website</p>
               <p className="mt-1 font-bold text-[#0F172A] tabular-nums">
-                Total: {formatINR(confirmedOrder.total_amount)}
+                Estimated Total: {formatINR(order.total_amount)}
               </p>
             </div>
           </div>
 
           <div className="mt-6 space-y-2">
-            <p className="text-xs font-semibold text-[#64748B] uppercase">Items Ordered</p>
-            {confirmedOrder.items.map((item, idx) => (
+            <p className="text-xs font-semibold text-[#64748B] uppercase">Selected Creations</p>
+            {order.items.map((item, idx) => (
               <div key={idx} className="flex justify-between text-sm">
                 <span className="text-[#334E68]">
                   {item.name} ({item.size}, {item.color}) × {item.quantity}
@@ -205,27 +226,20 @@ export function CheckoutPage() {
 
           <div className="mt-8 flex flex-wrap gap-3">
             <a
-              href={whatsappConfirmUrl}
+              href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-6 py-3 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-6 py-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
             >
               <MessageCircle className="h-4 w-4" />
-              <span>Confirm Order on WhatsApp</span>
+              <span>Send on WhatsApp Now (+91 7500491429)</span>
             </a>
             <button
               type="button"
-              onClick={() => navigate(`/track-order?orderCode=${encodeURIComponent(confirmedOrder.order_code)}`)}
-              className="rounded-lg border border-[#1D4ED8] px-6 py-3 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF5FF]"
-            >
-              Track Order Status
-            </button>
-            <button
-              type="button"
               onClick={() => navigate('/shop')}
-              className="rounded-lg border border-[#CBD5E1] px-6 py-3 text-xs font-semibold text-[#334E68] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+              className="rounded-lg border border-[#CBD5E1] px-6 py-3.5 text-xs font-semibold text-[#334E68] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
             >
-              Continue Shopping
+              Continue Browsing
             </button>
           </div>
         </div>
@@ -235,11 +249,20 @@ export function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="font-serif text-4xl font-semibold text-[#0F172A]">Checkout &amp; Order Placement</h1>
+      {hiddenWaAnchor}
+      <p className="text-xs font-semibold tracking-[0.16em] text-[#1D4ED8] uppercase">
+        Direct WhatsApp Inquiry &amp; Order
+      </p>
+      <h1 className="mt-2 font-serif text-4xl font-semibold text-[#0F172A]">
+        Complete Details &amp; Send to WhatsApp
+      </h1>
+      <p className="mt-2 max-w-2xl text-sm text-[#334E68]">
+        No online payment is collected on this website. Fill in your contact, size notes, and address below—everything will be sent directly to Nahid Fashion Designer on WhatsApp (+91 7500491429).
+      </p>
 
       {cart.length === 0 ? (
         <div className="mt-8 rounded-xl border border-[#E2E8F0] bg-[#F4F8FF] p-10 text-center">
-          <p className="font-serif text-2xl font-semibold text-[#0F172A]">Your bag is empty</p>
+          <p className="font-serif text-2xl font-semibold text-[#0F172A]">Your inquiry bag is empty</p>
           <button
             type="button"
             onClick={() => navigate('/shop')}
@@ -249,7 +272,7 @@ export function CheckoutPage() {
           </button>
         </div>
       ) : (
-        <form onSubmit={handlePlaceOrder} className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
+        <form onSubmit={handleSendWhatsAppInquiry} className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="space-y-8 lg:col-span-7">
             {addresses.length > 0 && (
               <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
@@ -276,7 +299,7 @@ export function CheckoutPage() {
 
             <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 sm:p-8">
               <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
-                Delivery &amp; Contact Information
+                Your Details &amp; Delivery Address
               </h2>
 
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -287,13 +310,13 @@ export function CheckoutPage() {
                     required
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Enter recipient full name"
+                    placeholder="Enter your full name"
                     className="mt-1.5 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#334E68]">Mobile Phone Number *</label>
+                  <label className="block text-xs font-medium text-[#334E68]">WhatsApp / Mobile Number *</label>
                   <input
                     type="tel"
                     required
@@ -317,7 +340,7 @@ export function CheckoutPage() {
 
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-[#334E68]">
-                    Full Delivery Address (House / Street / Landmark) *
+                    Full Address (House / Street / Landmark) *
                   </label>
                   <input
                     type="text"
@@ -381,75 +404,37 @@ export function CheckoutPage() {
 
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-[#334E68]">
-                    Tailoring or Delivery Notes (optional)
+                    Custom Stitching / Tailoring Notes (optional)
                   </label>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Custom fit measurements or delivery preferences..."
+                    placeholder="Custom measurements, colour requests, delivery date, or boutique pickup notes..."
                     className="mt-1.5 w-full rounded-lg border border-[#CBD5E1] bg-[#F4F8FF]/40 px-3.5 py-2.5 text-sm focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 sm:p-8">
-              <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">Order Confirmation Mode</h2>
-
-              <div className="mt-5 space-y-3">
-                <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${
-                    paymentMethod === 'cod' ? 'border-[#1D4ED8] bg-[#F4F8FF]' : 'border-[#E2E8F0]'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'cod'}
-                    onChange={() => setPaymentMethod('cod')}
-                    className="mt-1 accent-[#1D4ED8]"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
-                      <Truck className="h-4 w-4 text-[#1D4ED8]" />
-                      <span>Cash on Delivery (COD)</span>
-                    </div>
-                    <p className="mt-1 text-xs text-[#334E68]">
-                      Pay upon doorstep delivery. Eligible up to {formatINR(codMax)}.
-                    </p>
-                  </div>
-                </label>
-
-                <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${
-                    paymentMethod === 'whatsapp' ? 'border-[#1D4ED8] bg-[#F4F8FF]' : 'border-[#E2E8F0]'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'whatsapp'}
-                    onChange={() => setPaymentMethod('whatsapp')}
-                    className="mt-1 accent-[#1D4ED8]"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
-                      <MessageCircle className="h-4 w-4 text-[#1D4ED8]" />
-                      <span>WhatsApp Atelier Concierge &amp; UPI Verification</span>
-                    </div>
-                    <p className="mt-1 text-xs text-[#334E68]">
-                      Record your order and finalize custom fitting or UPI/bank payment directly on WhatsApp (+91 7500491429).
-                    </p>
-                  </div>
-                </label>
+            <div className="rounded-xl border border-[#BFDBFE] bg-[#F4F8FF] p-6">
+              <div className="flex items-start gap-3">
+                <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#1D4ED8]" />
+                <div>
+                  <h2 className="font-serif text-xl font-semibold text-[#0F172A]">
+                    Direct WhatsApp Confirmation
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-[#334E68]">
+                    Once you click <span className="font-semibold text-[#0F172A]">Send Order Inquiry on WhatsApp</span>, all selected outfits, sizes, pricing, and your delivery address open directly in a pre-filled WhatsApp chat with our Kasba Kandhala boutique (+91 7500491429).
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
           <div className="lg:col-span-5">
             <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F8FF] p-6 lg:sticky lg:top-24">
-              <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">Bag Review</h2>
+              <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">Inquiry Bag Summary</h2>
 
               <div className="mt-5 max-h-64 space-y-3 overflow-y-auto border-b border-[#E2E8F0] pb-4">
                 {cart.map((item) => (
@@ -505,39 +490,22 @@ export function CheckoutPage() {
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-[#E2E8F0] pt-3 text-lg font-bold text-[#0F172A]">
-                  <span>Total Payable</span>
+                  <span>Estimated Total</span>
                   <span className="tabular-nums">{formatINR(totalAmount)}</span>
                 </div>
               </div>
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="mt-6 w-full rounded-lg bg-[#1D4ED8] py-4 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
-              >
-                {paymentMethod === 'cod'
-                  ? 'Confirm Cash on Delivery Order'
-                  : 'Save Order & Continue to WhatsApp'}
-              </button>
-
-              <a
-                href={buildWhatsAppCartUrl({
-                  whatsappNumber: storefront?.settings?.whatsapp_number,
-                  items: cart,
-                  couponCode: appliedCoupon?.code,
-                  discountAmount: discount,
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#1D4ED8] bg-white py-3 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF5FF]"
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] py-4 text-xs font-semibold text-white hover:bg-[#1E40AF]"
               >
                 <MessageCircle className="h-4 w-4" />
-                <span>Send Bag via WhatsApp Instead</span>
-              </a>
+                <span>Send Order Inquiry on WhatsApp</span>
+              </button>
 
               <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#64748B]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                <span>Orders confirmed personally by our Kasba Kandhala atelier</span>
+                <span>No website payment — finalize directly with our boutique on WhatsApp</span>
               </p>
             </div>
           </div>

@@ -156,7 +156,11 @@ export function TrackOrderPage() {
               </div>
             ))}
             <div className="flex justify-between border-t border-[#F1F5F9] pt-3 font-bold text-[#0F172A]">
-              <span>Order Total ({order.payment_method.toUpperCase()})</span>
+              <span>
+                {order.payment_method === 'whatsapp'
+                  ? 'Estimated Total (WhatsApp Inquiry)'
+                  : `Order Total (${order.payment_method.toUpperCase()})`}
+              </span>
               <span className="tabular-nums">{formatINR(order.total_amount)}</span>
             </div>
           </div>

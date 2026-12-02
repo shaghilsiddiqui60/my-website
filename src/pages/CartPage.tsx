@@ -227,7 +227,7 @@ export function CartPage() {
                   onClick={() => navigate('/checkout')}
                   className="w-full rounded-lg bg-[#1D4ED8] py-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                 >
-                  Proceed to Checkout
+                  Fill Details &amp; Send Order on WhatsApp
                 </button>
 
                 <a
@@ -237,10 +237,10 @@ export function CartPage() {
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#1D4ED8] bg-white py-3 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF5FF]"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  <span>Order Bag on WhatsApp</span>
+                  <span>Quick Send Bag to WhatsApp</span>
                 </a>
                 <p className="text-[11px] leading-relaxed text-[#64748B]">
-                  WhatsApp inquiries send your itemized bag directly to our atelier (+91 7500491429). Orders are confirmed once verified by our team.
+                  No online payment is collected on this website. Fill your contact &amp; address details or send your bag directly to our atelier on WhatsApp (+91 7500491429).
                 </p>
               </div>
             </div>

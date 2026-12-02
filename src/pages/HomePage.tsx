@@ -112,7 +112,7 @@ export function HomePage() {
     {
       title: 'Exclusive Offers',
       subtitle: 'Festive privileges & combo deals',
-      detail: 'Unlock seasonal flat discounts, limited-time flash codes, and combo trousseau savings verified directly at checkout.',
+      detail: 'Unlock seasonal flat discounts, limited-time flash codes, and combo trousseau savings applied to your inquiry bag before sending on WhatsApp.',
       actionLabel: 'Scroll to Offers',
       icon: Tag,
       onAction: () => smoothScrollToId('exclusive-offers'),
@@ -533,7 +533,7 @@ export function HomePage() {
                     Special Discounts Available Now
                   </h3>
                   <p className="mt-1 text-xs text-[#334E68]">
-                    Apply eligible promo codes at checkout or share directly via WhatsApp.
+                    Apply eligible promo codes in your inquiry bag or share directly via WhatsApp.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">

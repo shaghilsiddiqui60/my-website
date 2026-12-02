@@ -242,7 +242,7 @@ export function CartDrawer() {
                 }}
                 className="w-full rounded-lg bg-[#1D4ED8] py-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
               >
-                Proceed to Checkout
+                Fill Address &amp; Send to WhatsApp
               </button>
 
               <a
@@ -252,7 +252,7 @@ export function CartDrawer() {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#1D4ED8] bg-white py-3 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF5FF]"
               >
                 <MessageCircle className="h-4 w-4" />
-                <span>Share Bag &amp; Order via WhatsApp</span>
+                <span>Quick Send Bag to WhatsApp</span>
               </a>
 
               <button
@@ -263,7 +263,7 @@ export function CartDrawer() {
                 }}
                 className="text-center text-xs font-medium text-[#334E68] underline-offset-4 hover:text-[#1D4ED8] hover:underline"
               >
-                View Full Bag Details
+                View Full Inquiry Bag
               </button>
             </div>
           </div>

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Clock, Mail, MapPin, MessageCircle, Send } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { buildWhatsAppGeneralUrl, isSafeUrl } from '../lib/format';
+import { buildWhatsAppGeneralUrl, buildWhatsAppInquiryUrl, isSafeUrl } from '../lib/format';
 
 export function ContactPage() {
   const { storefront, showToast } = useStore();
@@ -10,8 +10,9 @@ export function ContactPage() {
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
-  const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [lastWaUrl, setLastWaUrl] = useState('');
+  const waAnchorRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
     document.title = 'Contact & Atelier Location — NAHID FASHION DESIGNER';
@@ -40,7 +41,15 @@ export function ContactPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSending(true);
+    const waUrl = buildWhatsAppInquiryUrl({
+      whatsappNumber: whatsapp,
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      subject: subject.trim(),
+      message: message.trim(),
+    });
+    setLastWaUrl(waUrl);
     try {
       const existing = JSON.parse(localStorage.getItem('nfd_contact_inquiries_v1') || '[]') as Array<Record<string, unknown>>;
       const entry = {
@@ -50,12 +59,16 @@ export function ContactPage() {
         email,
         subject,
         message,
-        status: 'New',
+        status: 'Sent to WhatsApp',
         created_at: new Date().toISOString(),
       };
       localStorage.setItem('nfd_contact_inquiries_v1', JSON.stringify([entry, ...existing]));
     } catch {
       // ignore storage errors
+    }
+    if (waAnchorRef.current) {
+      waAnchorRef.current.href = waUrl;
+      waAnchorRef.current.click();
     }
     setSent(true);
     setName('');
@@ -63,8 +76,7 @@ export function ContactPage() {
     setEmail('');
     setSubject('');
     setMessage('');
-    setSending(false);
-    showToast('Inquiry noted! For instant reply, connect via WhatsApp.');
+    showToast('Opening your inquiry in WhatsApp...');
   };
 
   return (
@@ -148,12 +160,35 @@ export function ContactPage() {
 
           <div className="lg:col-span-7">
             <form onSubmit={handleSubmit} className="rounded-xl border border-[#E2E8F0] bg-white p-6 sm:p-8">
+              <a
+                ref={waAnchorRef}
+                href={lastWaUrl || buildWhatsAppGeneralUrl(whatsapp)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="sr-only"
+              >
+                Open WhatsApp Inquiry
+              </a>
               <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
-                Send an Atelier Inquiry
+                Send an Inquiry Directly to WhatsApp
               </h2>
+              <p className="mt-1 text-xs text-[#64748B]">
+                Fill in your details below and submit—your message opens directly in our WhatsApp concierge ({whatsapp}).
+              </p>
               {sent && (
-                <div className="mt-4 rounded-lg border border-[#BFDBFE] bg-[#F4F8FF] px-4 py-3 text-sm text-[#0F172A]">
-                  Thank you. Our team has received your inquiry and will reply shortly.
+                <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-lg border border-[#BFDBFE] bg-[#F4F8FF] px-4 py-3 text-sm text-[#0F172A] sm:flex-row sm:items-center">
+                  <span>Your inquiry is ready for WhatsApp!</span>
+                  {lastWaUrl && (
+                    <a
+                      href={lastWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] shrink-0"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>Open WhatsApp</span>
+                    </a>
+                  )}
                 </div>
               )}
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -210,11 +245,10 @@ export function ContactPage() {
               </div>
               <button
                 type="submit"
-                disabled={sending}
-                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-7 py-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-7 py-3.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>{sending ? 'Sending...' : 'Send Message'}</span>
+                <span>Send Inquiry on WhatsApp</span>
               </button>
             </form>
           </div>

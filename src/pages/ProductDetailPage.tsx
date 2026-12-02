@@ -350,7 +350,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] py-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:bg-[#CBD5E1]"
                 >
                   <ShoppingBag className="h-4 w-4" />
-                  <span>Add to Cart</span>
+                  <span>Add to Inquiry Bag</span>
                 </button>
 
                 <button
@@ -359,7 +359,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   onClick={handleBuyNow}
                   className="inline-flex items-center justify-center rounded-lg bg-[#0F172A] py-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:bg-[#CBD5E1]"
                 >
-                  Buy Now
+                  Fill Details &amp; Order
                 </button>
               </div>
 
@@ -371,7 +371,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#1D4ED8] bg-white py-3 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF5FF]"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  <span>Order on WhatsApp</span>
+                  <span>Quick WhatsApp Inquiry</span>
                 </a>
 
                 <button

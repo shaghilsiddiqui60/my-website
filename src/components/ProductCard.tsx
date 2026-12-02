@@ -117,7 +117,7 @@ export function ProductCard({ product }: { product: Product }) {
             className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:bg-[#CBD5E1] whitespace-nowrap shrink-0"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
-            <span>Add to Cart</span>
+            <span>Add to Bag</span>
           </button>
 
           <a
